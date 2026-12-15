@@ -47,6 +47,28 @@
     o.global = r1(v.reduce((a, b) => a + b, 0) / v.length);
     return o;
   }
+  /* robots tondeuses : axes propres, même principe (fiche technique -> 0 à 10) */
+  const AXES_T = [
+    { k: 'sur', l: 'Surface', d: 'Surface maximale annoncée, échelle logarithmique de 300 m² (0) à 5 000 m² (10).' },
+    { k: 'pen', l: 'Pente', d: 'Pente maximale annoncée en %, de 20 % (0) à 80 % (10). Une pente donnée seulement en degrés n\'est pas convertie : l\'indice reste n.c.' },
+    { k: 'nav', l: 'Navigation', d: 'Fil périphérique seul : 2. Sans fil : 5, plus 2 pour le RTK (GNSS centimétrique), 2 pour le LiDAR, 1 pour la vision par caméra.' },
+    { k: 'cou', l: 'Coupe', d: 'Largeur de coupe de 18 cm (0) à 40 cm (7), plus 1,5 si la hauteur se règle depuis l\'application et 1,5 si elle monte à 70 mm ou plus.' },
+    { k: 'pil', l: 'Pilotage', d: 'Multi-zones 3 points (4 si 10 zones ou plus annoncées), zones d\'exclusion virtuelles 3, connexion 4G (incluse ou en option) 3.' },
+    { k: 'sil', l: 'Silence', d: 'Bruit annoncé, de 70 dB (0) à 55 dB (10).' }
+  ];
+  function scoresT(p) {
+    const s = p.specs || {}, o = {}, nav = s.nav || [];
+    o.sur = s.area_m2 ? r1(clamp(10 * (Math.log(s.area_m2) - Math.log(300)) / (Math.log(5000) - Math.log(300)))) : null;
+    o.pen = s.slope_pct ? r1(clamp(10 * (s.slope_pct - 20) / 60)) : null;
+    o.nav = !nav.length ? null : nav.length === 1 && nav[0] === 'fil' ? 2 : r1(clamp(5 + (nav.includes('rtk') ? 2 : 0) + (nav.includes('lidar') ? 2 : 0) + (nav.includes('vision') ? 1 : 0)));
+    o.cou = s.cut_width_cm ? r1(clamp(Math.min(7, 7 * (s.cut_width_cm - 18) / 22) + (s.cut_height_electric ? 1.5 : 0) + (s.cut_height_max_mm >= 70 ? 1.5 : 0))) : null;
+    o.pil = r1(clamp((s.multi_zone ? (typeof s.multi_zone === 'number' && s.multi_zone >= 10 ? 4 : 3) : 0) + (s.no_go_zones ? 3 : 0) + (s.cellular_4g ? 3 : 0)));
+    o.sil = s.noise_db ? r1(clamp(10 * (70 - s.noise_db) / 15)) : null;
+    const v = AXES_T.map(a => o[a.k] == null ? 5 : o[a.k]);
+    o.missing = AXES_T.filter(a => o[a.k] == null).map(a => a.l);
+    o.global = r1(v.reduce((a, b) => a + b, 0) / v.length);
+    return o;
+  }
   const AX0 = AXES;
   const COLORS = ['var(--acc)', 'var(--blue)', 'var(--teal)'];
   const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -78,11 +100,12 @@
     if (opt.small == null) return scatter(list, { ...opt, small: false }) + scatter(list, { small: true });
     const small = opt.small, W = small ? 344 : opt.w || 760, H = small ? 478 : opt.h || 440;
     const L = small ? 25 : 46, B = 38, T = 36, Rr = small ? 23 : 32;
-    const xs = list.map(p => p.price_eur), x0 = 0, x1 = Math.ceil(Math.max(...xs) / 250) * 250;
+    const xs = list.map(p => p.price_eur), x0 = 0, xm = Math.max(...xs);
+    const step = [250, 500, 1000].find(s => xm / s <= (small ? 4 : 8)) || 1000, x1 = Math.ceil(xm / step) * step;
     const y0 = Math.floor(Math.min(...list.map(p => p.sc.global)) - 1), y1 = 10;
     const X = v => L + (v - x0) / (x1 - x0) * (W - L - Rr), Y = v => H - B - (v - y0) / (y1 - y0) * (H - B - T);
     let o = `<svg class="scatter ${small ? 'compact' : 'wide'}" viewBox="0 0 ${W} ${H}" role="group" aria-label="Prix et indice global de chaque modèle">`;
-    for (let v = x0; v <= x1; v += small ? 500 : 250) o += `<line class="gx" x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H - B}"/><text class="tx" x="${X(v)}" y="${H - B + 22}" text-anchor="middle">${v.toLocaleString('fr-FR')} €</text>`;
+    for (let v = x0; v <= x1; v += small ? Math.max(500, step) : step) o += `<line class="gx" x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H - B}"/><text class="tx" x="${X(v)}" y="${H - B + 22}" text-anchor="middle">${v.toLocaleString('fr-FR')} €</text>`;
     for (let v = y0; v <= y1; v++) o += `<line class="gx" x1="${L}" x2="${W - Rr}" y1="${Y(v)}" y2="${Y(v)}"/><text class="tx" x="${L - 10}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
     o += `<text class="ttl" x="${L}" y="${T - 17}">Indice global /10</text>`;
     // Réserver d'abord les disques, puis placer chaque nom dans un espace libre.
@@ -90,8 +113,8 @@
     const occupied = points.map(({ x, y }) => [x - 8, y - 8, x + 8, y + 8]);
     const labels = points.map(({ p, x, y }) => {
       const width = [...p.short].reduce((w, c) => w + (/[ilrt. ]/.test(c) ? .34 : /[mwMWO]/.test(c) ? .92 : .61), 0) * (small ? 12 : 13) + 3;
-      const positions = Array.from({ length: 19 }, (_, i) => (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 20).flatMap(dy =>
-        [x + 11, x - width - 11, x - width / 2].map(left => [Math.max(L, Math.min(W - width - 3, left)), y + dy]));
+      const positions = Array.from({ length: 41 }, (_, i) => (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 20).flatMap(dy =>
+        [x + 11, x - width - 11, x - width / 2, x + 40, x - width - 40].map(left => [Math.max(L, Math.min(W - width - 3, left)), y + dy]));
       const [tx, ty] = positions.find(([l, t]) => t >= T + 10 && t <= H - B - 10 &&
         occupied.every(([a, b, c, d]) => l >= c || l + width <= a || t - 9 >= d || t + 9 <= b)) || positions[0];
       occupied.push([tx, ty - 9, tx + width, ty + 9]);
@@ -101,6 +124,6 @@
     });
     return o + labels.join('') + '</svg>';
   }
-  g.DR = { AXES, AXES_V, scores, scoresV, radar, scatter, COLORS };
+  g.DR = { AXES, AXES_V, AXES_T, scores, scoresV, scoresT, radar, scatter, COLORS };
   if (typeof module !== 'undefined') module.exports = g.DR;
 })(typeof window !== 'undefined' ? window : globalThis);

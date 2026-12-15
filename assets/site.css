@@ -512,3 +512,5 @@ select:hover,.hc input:hover{border-color:var(--ink2)}.sel-q fieldset{min-width:
 
 .facts{background:var(--bg)}.facts div{box-shadow:1px 0 0 var(--line),0 1px 0 var(--line)}
 .crit+.gsec{margin-top:48px}
+
+.tt-tech{margin-bottom:var(--s3)}.tt-tech strong{display:block;font-size:20px;line-height:1.3;margin-bottom:6px}.tt-tech span{display:block;color:var(--ink2)}

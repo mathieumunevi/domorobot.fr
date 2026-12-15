@@ -61,18 +61,21 @@
   /* hub : filtres + panier de comparaison */
   const grid = $('#grid');
   if (grid) {
-    const cards = $$('.card', grid), fb = $('#f-b'), fh = $('#f-h'), fs = $('#f-s'), on = new Set();
+    const cards = $$('.card', grid), fb = $('#f-b'), fh = $('#f-h'), fa = $('#f-a'), fp = $('#f-p'), fs = $('#f-s'), on = new Set();
     const apply = () => {
       const b = +fb.value, h = fh ? +fh.value : 99;
       $('#f-bv').textContent = eur(b); if (fh) $('#f-hv').textContent = h >= 11 ? 'Toutes' : f10(h) + ' cm';
+      const a = fa ? +fa.value : 0, sl = fp ? +fp.value : 0;
+      if (fa) $('#f-av').textContent = a ? 'dès ' + a.toLocaleString('fr-FR').replace(/\u202f/g, ' ') + ' m²' : 'Toutes';
+      if (fp) $('#f-pv').textContent = sl ? 'dès ' + sl + ' %' : 'Toutes';
       let n = 0;
-      cards.forEach(c => { const ok = +c.dataset.price <= b && (!fh || h >= 11 || +c.dataset.h <= h) && [...on].every(f => c.dataset[f] === (f === 'mop' ? 'rouleau' : '1')); c.hidden = !ok; if (ok) n++; });
+      cards.forEach(c => { const ok = +c.dataset.price <= b && (!fh || h >= 11 || +c.dataset.h <= h) && (!a || +c.dataset.area >= a) && (!sl || +c.dataset.slope >= sl) && [...on].filter(f => !f.startsWith('t-')).every(f => c.dataset[f] === (f === 'mop' ? 'rouleau' : '1')) && (![...on].some(f => f.startsWith('t-')) || on.has('t-' + c.dataset.tech)); c.hidden = !ok; if (ok) n++; });
       const k = fs.value;
       cards.sort((a, c) => k === 'price' ? a.dataset.price - c.dataset.price : (JSON.parse(c.dataset.sc)[k] ?? -1) - (JSON.parse(a.dataset.sc)[k] ?? -1)).forEach(c => grid.appendChild(c));
       $('#empty').hidden = n !== 0;
       $('#fcount').textContent = `${n} modèle${n > 1 ? 's' : ''}`;
     };
-    [fb, fh, fs].filter(Boolean).forEach(x => x.addEventListener('input', apply));
+    [fb, fh, fa, fp, fs].filter(Boolean).forEach(x => x.addEventListener('input', apply));
     $$('.filters .chips button').forEach(bt => { bt.closest('[role=group]').setAttribute('data-multi', ''); bt.addEventListener('click', () => { const p = bt.getAttribute('aria-pressed') !== 'true'; bt.setAttribute('aria-pressed', p); p ? on.add(bt.dataset.f) : on.delete(bt.dataset.f); apply(); }); });
     const bar = $('#cmpbar');
     const upd = () => {
@@ -88,7 +91,7 @@
     });
     $$('.cmpchk input').forEach(i => i.addEventListener('change', upd));
     $('#empty button').addEventListener('click', () => {
-      fb.value = fb.max; if (fh) fh.value = fh.max; on.clear();
+      fb.value = fb.max; if (fh) fh.value = fh.max; if (fa) fa.value = 0; if (fp) fp.value = 0; on.clear();
       $$('.filters button').forEach(b => b.setAttribute('aria-pressed', 'false'));
       apply(); fb.focus();
     });
@@ -103,7 +106,7 @@
     const q = new URLSearchParams(location.search).get('m');
     const requested = [...new Set((q || '').split(',').filter(s => Object.hasOwn(by, s)))];
     if (requested.length) sel.forEach((s, i) => { s.value = requested[i] || ''; });
-    const AXV = ct.dataset.cat === 'vitre' ? DR.AXES_V : DR.AXES;
+    const AXV = ct.dataset.cat === 'vitre' ? DR.AXES_V : ct.dataset.cat === 'tondeuse' ? DR.AXES_T : DR.AXES;
     const ROWS = D[0] && D[0].rows ? D[0].rows.map((r, i) => [r[0], p => p.rows[i][1], r[3] ? p => p.rows[i][2] : null, r[3]]) : [['Prix', p => `<strong>${eur(p.price)}</strong>`, p => p.price, -1], ['Aspiration', p => p.specs.suction_pa ? p.specs.suction_pa.toLocaleString('fr-FR').replace(/\u202f/g, ' ') + ' Pa' : 'n.c.', p => p.specs.suction_pa, 1], ['Type de lavage', p => p.specs.mop_type ? p.specs.mop_type[0].toUpperCase() + p.specs.mop_type.slice(1) : 'Pas de lavage'], ['Relevage serpillière', p => p.specs.mop_lift_mm ? f10(p.specs.mop_lift_mm) + ' mm' : 'n.c.', p => p.specs.mop_lift_mm, 1], ['Autonomie max', p => p.specs.battery_min ? p.specs.battery_min + ' min' : 'n.c.', p => p.specs.battery_min, 1], ['Seuil franchissable', p => p.specs.obstacle_mm ? f10(p.specs.obstacle_mm) + ' mm' : 'n.c.', p => p.specs.obstacle_mm, 1], ['Hauteur du robot', p => p.specs.height_cm ? f10(p.specs.height_cm) + ' cm' : 'n.c.', p => p.specs.height_cm, -1], ['Navigation', p => p.specs.navigation || 'n.c.'], ['Évitement d\'obstacles', p => p.specs.ai_obstacle_avoidance || 'n.c.'], ['Vidage automatique', p => p.specs.station_empty ? 'Oui' : 'Non'], ['Lavage serpillière à chaud', p => p.specs.station_wash_temp_c ? p.specs.station_wash_temp_c + ' °C' : 'Non', p => p.specs.station_wash_temp_c, 1], ['Séchage à air chaud', p => p.specs.station_dry ? 'Oui' : 'Non'], ['Détergent automatique', p => p.specs.station_auto_detergent ? 'Oui' : 'Non'], ['Raccord à l\'eau possible', p => p.specs.water_plumbing_option ? 'Oui' : 'Non'], ['Sac de la station', p => p.specs.dustbag_l ? f10(p.specs.dustbag_l) + ' L' : 'n.c.', p => p.specs.dustbag_l, 1], ['Brosse anti-emmêlement', p => p.specs.anti_tangle ? 'Oui' : 'Non'], ['Bruit annoncé', p => p.specs.noise_db ? p.specs.noise_db + ' dB' : 'n.c.', p => p.specs.noise_db, -1], ['Poids du robot', p => p.specs.weight_kg ? f10(p.specs.weight_kg) + ' kg' : 'n.c.']];
     const draw = () => {
       const L = sel.map(s => by[s.value]).filter(Boolean);
@@ -133,7 +136,7 @@
 
   /* sélecteur */
   const so = $('#sel-out');
-  if (so) {
+  if (so && !so.dataset.tool) {
     const D = pdata(), st = { sols: 'durs', poils: '0' };
     const rng = (id, f) => { const r = $('#' + id); r.addEventListener('input', () => { $('#' + id + 'v').textContent = f(+r.value); run(); }); return r; };
     const qm = rng('q-m', v => v + ' m²'), qh = rng('q-h', v => v >= 12 ? 'peu importe' : f10(v) + ' cm'), qb = rng('q-b', v => eur(v));
@@ -149,6 +152,54 @@
       const res = D.map(p => { let s = 0, t = 0; for (const k in w) if (p.sc[k] != null) { s += p.sc[k] * w[k]; t += w[k]; } const sc = s / t; const top = Object.keys(w).filter(k => p.sc[k] != null).sort((a, b) => (p.sc[b] - avg[b]) * w[b] - (p.sc[a] - avg[a]) * w[a]).slice(0, 2); const out = !p.stock ? 'en rupture chez la marque' : p.price > +qb.value ? 'hors budget' : (hmax < 12 && p.specs.height_cm && p.specs.height_cm * 10 > hmax * 10 - 3) ? `trop haut (${f10(p.specs.height_cm)} cm)` : ''; return { p, sc, top, out }; }).sort((a, b) => (!!a.out - !!b.out) || b.sc - a.sc);
       const ok = res.filter(r => !r.out);
       so.innerHTML = (ok.length ? '' : '<li class="none">Aucun modèle ne coche toutes les cases : augmentez le budget ou la hauteur.</li>') + res.slice(0, Math.max(5, ok.length)).map((r, i) => `<li class="${r.out ? 'out' : ''}${!r.out && i === 0 ? ' first' : ''}"><img src="${r.p.img}" alt="" width="64" height="64"><div><a href="${r.p.url}"><strong>${r.p.name}</strong></a><span>${r.out ? 'Écarté : ' + r.out : 'Fort en ' + r.top.map(k => why[k]).join(' et ')}</span></div><div class="sr-r"><span class="m">${f10(Math.round(r.sc * 10) / 10)}<small>/10</small></span><span>${eur(r.p.price)}</span></div></li>`).join('');
+    }
+    run();
+  }
+
+  // outil « quel robot tondeuse pour mon terrain »
+  const to = $('#sel-out[data-tool="tondeuse"]');
+  if (to) {
+    const D = pdata(), st = { zones: '1', arbres: 'peu', etroit: '0' };
+    const nb = v => v.toLocaleString('fr-FR').replace(/\u202f/g, '\u00a0');
+    const rng = (id, f) => { const r = $('#' + id); r.addEventListener('input', () => { $('#' + id + 'v').textContent = f(+r.value); run(); }); return r; };
+    const qa = rng('t-a', v => nb(v) + '\u00a0m²'), qp = rng('t-p', v => v ? v + '\u00a0%' : 'plat'), qb = rng('t-b', v => eur(v));
+    $$('.sel-q .chips', to.closest('.sel')).forEach(g => { g.setAttribute('role', 'group'); $$('button', g).forEach(b => b.addEventListener('click', () => { press(b); st[g.dataset.k] = b.dataset.v; run(); })); });
+    const TL = { fil: 'fil périphérique', rtk: 'RTK', lidar: 'LiDAR', vision: 'caméra' };
+    function tech(area, slope, budget) {
+      if (st.arbres === 'dense') return ['LiDAR ou caméra, ou fil', 'Sous beaucoup d\'arbres, le signal satellite (RTK) décroche. Un robot qui se repère au LiDAR ou à la caméra, ou un modèle à fil, reste fiable.'];
+      if (budget < 700) return ['Fil périphérique', 'Sous 700 €, nos fiches ne comptent presque que des robots à fil : il faudra le poser autour de la pelouse, une fois.'];
+      if (st.arbres === 'peu' && area >= 1500) return ['RTK, idéalement avec LiDAR ou caméra', 'Sur un grand terrain dégagé, le RTK (satellites) trace des bandes droites au centimètre. Une caméra ou un LiDAR en plus aide près des murs et des haies.'];
+      return ['Sans fil : LiDAR, caméra ou RTK', 'Sur un jardin moyen, un robot sans fil évite la pose. Avec quelques arbres, préférez un modèle qui combine LiDAR ou caméra avec le RTK.'];
+    }
+    function run() {
+      const area = +qa.value, slope = +qp.value, budget = +qb.value;
+      const [tt, tx] = tech(area, slope, budget);
+      $('#t-tech').innerHTML = `<strong>${tt}</strong><span>${tx}</span>`;
+      const res = D.map(p => {
+        const s = p.specs, nav = s.nav || [], why = [], warn = [];
+        let out = '';
+        if (s.area_m2 && s.area_m2 < area) out = `trop petit (${nb(s.area_m2)} m² annoncés)`;
+        else if (slope && s.slope_pct == null) out = 'pente en % non communiquée';
+        else if (slope && s.slope_pct < slope) out = `pente max ${s.slope_pct} %`;
+        else if (st.zones === 'n' && !s.multi_zone) out = 'multi-zones non annoncé';
+        else if (st.arbres === 'dense' && nav.includes('rtk') && !nav.includes('lidar') && !nav.includes('vision') && !nav.includes('fil')) out = 'RTK seul, fragile sous les arbres';
+        else if (p.price > budget) out = `hors budget (${eur(p.price)})`;
+        else if (p.stock === false) out = 'en rupture ce jour';
+        if (!out) {
+          why.push(`${nb(s.area_m2)} m²`);
+          if (slope) why.push(`pente ${s.slope_pct} %${s.awd ? ', 4x4' : ''}`);
+          why.push(nav.map(n => TL[n] || n).join(' + '));
+          if (st.etroit === '1') warn.push(s.narrow_passage_cm ? `passage mini ${s.narrow_passage_cm} cm` : 'passage mini n.c.');
+          if (st.arbres !== 'peu' && nav.includes('rtk') && !nav.includes('lidar')) warn.push('RTK : vérifiez la couverture sous les arbres');
+          if (s.boundary_wire) warn.push('fil à poser');
+        }
+        // marge de surface et de pente : un modèle juste passe après
+        const fit = out ? 0 : (s.area_m2 >= area * 1.3 ? 1 : 0) + (st.arbres === 'peu' || nav.includes('lidar') || nav.includes('vision') || nav.includes('fil') ? 1 : 0);
+        return { p, out, why, warn, fit };
+      }).sort((a, b) => (!!a.out - !!b.out) || b.fit - a.fit || b.p.sc.global - a.p.sc.global);
+      const ok = res.filter(r => !r.out);
+      $('#t-n').textContent = ok.length ? `${ok.length} modèle${ok.length > 1 ? 's' : ''} éligible${ok.length > 1 ? 's' : ''} sur ${D.length}` : `Aucun modèle éligible sur ${D.length}`;
+      to.innerHTML = (ok.length ? '' : '<li class="none">Aucun modèle de nos fiches ne coche toutes les cases. Augmentez le budget, ou découpez le terrain en zones.</li>') + res.slice(0, Math.max(5, ok.length)).map((r, i) => `<li class="${r.out ? 'out' : ''}${!r.out && i === 0 ? ' first' : ''}"><img src="${r.p.img}" alt="" width="64" height="64"><div><a href="${r.p.url}"><strong>${r.p.name}</strong></a><span>${r.out ? 'Écarté : ' + r.out : r.why.join(' · ') + (r.warn.length ? '<br>À vérifier : ' + r.warn.join(', ') : '')}</span></div><div class="sr-r"><span class="m">${eur(r.p.price)}</span><span>indice ${f10(r.p.sc.global)}/10</span></div></li>`).join('');
     }
     run();
   }
