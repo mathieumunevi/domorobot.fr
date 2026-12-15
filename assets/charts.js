@@ -24,12 +24,36 @@
     o.global = r1(v.reduce((a, b) => a + b, 0) / v.length);
     return o;
   }
+  /* robots lave-vitres : axes propres, même principe (fiche technique -> 0 à 10) */
+  const AXES_V = [
+    { k: 'adh', l: 'Adhérence', d: 'Aspiration annoncée (Pa) : la valeur en fonctionnement quand la marque donne aussi un pic, sinon la seule valeur publiée. De 2 000 Pa (0) à 6 000 Pa (10).' },
+    { k: 'sec', l: 'Sécurité', d: 'Corde de sécurité 4 points, batterie de secours en cas de coupure 3 points (+1 si 30 min ou plus), vitres sans cadre gérées 2 points. Un équipement que la marque ne mentionne pas ne rapporte rien.' },
+    { k: 'lib', l: 'Liberté', d: 'Sans fil sur batterie : 6 points + jusqu\'à 4 selon l\'autonomie (150 min = 4). Sur secteur : selon la longueur de câble, de 3 m (0) à 6,3 m (5, plafond).' },
+    { k: 'vit', l: 'Vitesse', d: 'Temps annoncé pour 1 m², de 3,5 min (0) à 1,25 min (10).' },
+    { k: 'sil', l: 'Silence', d: 'Bruit annoncé, de 74 dB (0) à 60 dB (10).' },
+    { k: 'cnf', l: 'Confort', d: 'Station 3 points (5 si elle lave la lingette), application 2,5, télécommande 1, réservoir de 80 ml ou plus 1,5.' }
+  ];
+  function scoresV(p) {
+    const s = p.specs || {}, o = {};
+    const pa = s.suction_constant_pa || s.suction_pa;
+    o.adh = pa ? r1(clamp(10 * (pa - 2000) / 4000)) : null;
+    o.sec = (s.safety_rope == null && s.ups == null && s.frameless == null) ? null : r1(clamp((s.safety_rope ? 4 : 0) + (s.ups ? 3 + (s.ups_min >= 30 ? 1 : 0) : 0) + (s.frameless ? 2 : 0)));
+    o.lib = s.cordless ? r1(clamp(6 + Math.min(4, (s.battery_min || 0) / 150 * 4))) : s.cable_m ? r1(clamp(Math.min(5, (s.cable_m - 3) / 3.3 * 5))) : null;
+    o.vit = s.speed_min_m2 ? r1(clamp(10 * (3.5 - s.speed_min_m2) / 2.25)) : null;
+    o.sil = s.noise_db ? r1(clamp(10 * (74 - s.noise_db) / 14)) : null;
+    o.cnf = r1(clamp((s.station ? (/lav/i.test(s.station) ? 5 : 3) : 0) + (s.app ? 2.5 : 0) + (s.remote ? 1 : 0) + (s.tank_ml >= 80 ? 1.5 : 0)));
+    const v = AXES_V.map(a => o[a.k] == null ? 5 : o[a.k]);
+    o.missing = AXES_V.filter(a => o[a.k] == null).map(a => a.l);
+    o.global = r1(v.reduce((a, b) => a + b, 0) / v.length);
+    return o;
+  }
+  const AX0 = AXES;
   const COLORS = ['var(--acc)', 'var(--blue)', 'var(--teal)'];
   const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   /* radar : series = [{name, sc}] ; size en px (viewBox carré) */
   function radar(series, opt = {}) {
     const W = opt.w || 500, H = opt.h || 380, cx = W / 2, cy = H / 2, R = H / 2 - 57;
-    const n = AXES.length, ang = i => -Math.PI / 2 + i * 2 * Math.PI / n;
+    const AXES = opt.axes || AX0, n = AXES.length, ang = i => -Math.PI / 2 + i * 2 * Math.PI / n;
     const pt = (i, v) => [cx + Math.cos(ang(i)) * R * v / 10, cy + Math.sin(ang(i)) * R * v / 10];
     let o = `<svg class="radar" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opt.label || 'Graphique radar des indices')}">`;
     o += `<desc>${series.map(s => esc(s.name || '') + ' : ' + AXES.map(a => a.l + ' ' + (s.sc[a.k] ?? 'n.c.')).join(', ')).join(' ; ')}</desc>`;
@@ -77,6 +101,6 @@
     });
     return o + labels.join('') + '</svg>';
   }
-  g.DR = { AXES, scores, radar, scatter, COLORS };
+  g.DR = { AXES, AXES_V, scores, scoresV, radar, scatter, COLORS };
   if (typeof module !== 'undefined') module.exports = g.DR;
 })(typeof window !== 'undefined' ? window : globalThis);
