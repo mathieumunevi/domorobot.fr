@@ -514,3 +514,6 @@ select:hover,.hc input:hover{border-color:var(--ink2)}.sel-q fieldset{min-width:
 .crit+.gsec{margin-top:48px}
 
 .tt-tech{margin-bottom:var(--s3)}.tt-tech strong{display:block;font-size:20px;line-height:1.3;margin-bottom:6px}.tt-tech span{display:block;color:var(--ink2)}
+
+.long .callout{margin:var(--s5) 0;padding:var(--s4) var(--s5);border-left:3px solid var(--acc);background:#F6F7F8;border-radius:0 12px 12px 0;max-width:720px}.long .callout p{margin:0}
+.long ol{margin:var(--s3) 0 0 22px}.long ol li{margin:6px 0}.long .rank{margin:var(--s5) 0 0;list-style:none}
