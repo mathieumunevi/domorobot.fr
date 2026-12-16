@@ -69,6 +69,29 @@
     o.global = r1(v.reduce((a, b) => a + b, 0) / v.length);
     return o;
   }
+  /* robots piscine : axes propres, même principe (fiche technique -> 0 à 10) */
+  const AXES_P = [
+    { k: 'cov', l: 'Couverture', d: 'Zones nettoyées annoncées : fond 3, parois 3, ligne d\'eau 2,5, surface de l\'eau 1,5.' },
+    { k: 'aut', l: 'Autonomie', d: 'Sans fil : 5 + 5 x (minutes - 60) / 180, soit 60 min = 5 et 240 min ou plus = 10. Filaire : longueur de câble, de 10 m (1) à 30 m (5) ; le cycle n\'est pas limité par une batterie, mais le câble limite la taille du bassin.' },
+    { k: 'fil', l: 'Filtration', d: 'Finesse de filtration la plus fine annoncée, échelle logarithmique de 250 µm (0) à 3 µm (10).' },
+    { k: 'nav', l: 'Navigation', d: '2 de base, gyroscope 2, capteurs (ultrasons, infrarouge) 2, caméra ou IA de vision 2,5, cartographie ou planification 1,5. Navigation non décrite par la marque : n.c.' },
+    { k: 'pra', l: 'Praticité', d: 'Application 2, remontée automatique en fin de cycle 3, station ou charge sans fil 2,5, crochet de récupération 1, robot de 10 kg ou moins 1,5.' },
+    { k: 'pol', l: 'Polyvalence', d: 'Compatible hors sol 3, revêtements annoncés 1 point chacun (4 au plus), surface de bassin de 30 m² (0) à 300 m² (3, logarithmique).' }
+  ];
+  function scoresP(p) {
+    const s = p.specs || {}, o = {}, z = s.zones || {}, nav = s.nav || [];
+    o.cov = r1(clamp((z.floor ? 3 : 0) + (z.walls ? 3 : 0) + (z.waterline ? 2.5 : 0) + (z.surface ? 1.5 : 0)));
+    o.aut = s.power === 'batterie' ? (s.battery_min ? r1(clamp(5 + 5 * (s.battery_min - 60) / 180)) : null) : s.cable_m ? r1(clamp(1 + 4 * (Math.min(30, s.cable_m) - 10) / 20)) : null;
+    o.fil = s.filter_um ? r1(clamp(10 * (Math.log(250) - Math.log(s.filter_um)) / (Math.log(250) - Math.log(3)))) : null;
+    o.nav = !nav.length ? null : r1(clamp(2 + (nav.includes('gyroscope') ? 2 : 0) + (nav.includes('capteurs') ? 2 : 0) + (nav.includes('camera') ? 2.5 : 0) + (nav.includes('cartographie') ? 1.5 : 0)));
+    o.pra = r1(clamp((s.app ? 2 : 0) + (s.auto_surface ? 3 : 0) + (s.station || s.wireless_charging ? 2.5 : 0) + (s.hook ? 1 : 0) + (s.weight_kg && s.weight_kg <= 10 ? 1.5 : 0)));
+    const pt = s.pool_types || [], sf = new Set((s.surfaces || []).map(x => x === 'mosaique' ? 'carrelage' : x));
+    o.pol = !pt.length && !sf.size && !s.pool_area_m2 ? null : r1(clamp((pt.includes('hors-sol') ? 3 : 0) + Math.min(4, sf.size) + (s.pool_area_m2 ? Math.max(0, Math.min(3, 3 * (Math.log(s.pool_area_m2) - Math.log(30)) / (Math.log(300) - Math.log(30)))) : 0)));
+    const v = AXES_P.map(a => o[a.k] == null ? 5 : o[a.k]);
+    o.missing = AXES_P.filter(a => o[a.k] == null).map(a => a.l);
+    o.global = r1(v.reduce((a, b) => a + b, 0) / v.length);
+    return o;
+  }
   const AX0 = AXES;
   const COLORS = ['var(--acc)', 'var(--blue)', 'var(--teal)'];
   const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -124,6 +147,6 @@
     });
     return o + labels.join('') + '</svg>';
   }
-  g.DR = { AXES, AXES_V, AXES_T, scores, scoresV, scoresT, radar, scatter, COLORS };
+  g.DR = { AXES, AXES_V, AXES_T, AXES_P, scores, scoresV, scoresT, scoresP, radar, scatter, COLORS };
   if (typeof module !== 'undefined') module.exports = g.DR;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -203,4 +203,63 @@
     }
     run();
   }
+
+  // outil « quel robot piscine pour mon bassin »
+  const po = $('#sel-out[data-tool="piscine"]');
+  if (po) {
+    const D = pdata(), st = { type: 'enterree', forme: 'rect', rev: 'liner', zones: ['walls'], debris: 'peu', fil: 'egal' };
+    const nb = v => v.toLocaleString('fr-FR', { maximumFractionDigits: 1 }).replace(/\u202f/g, '\u00a0');
+    const rng = (id, f) => { const r = $('#' + id); r.addEventListener('input', () => { $('#' + id + 'v').textContent = f(+r.value); run(); }); return r; };
+    const ql = rng('b-l', v => nb(v) + '\u00a0m'), qw = rng('b-w', v => nb(v) + '\u00a0m'), qb = rng('b-b', v => eur(v));
+    $$('.sel-q .chips', po.closest('.sel')).forEach(g => {
+      g.setAttribute('role', 'group');
+      $$('button', g).forEach(b => b.addEventListener('click', () => {
+        if (g.dataset.multi) { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); st[g.dataset.k] = $$('button[aria-pressed=true]', g).map(x => x.dataset.v); }
+        else { press(b); st[g.dataset.k] = b.dataset.v; }
+        run();
+      }));
+    });
+    const ZL = { walls: 'parois', waterline: 'ligne d\'eau', surface: 'surface de l\'eau' };
+    const RL = { liner: 'liner', beton: 'béton', carrelage: 'carrelage', coque: 'coque' };
+    const revOk = (s, r) => (s.surfaces || []).some(x => x === r || (r === 'carrelage' && x === 'mosaique'));
+    function run() {
+      const ronde = st.forme === 'ronde', L = +ql.value, W = ronde ? L : +qw.value, budget = +qb.value;
+      $('.b-w', po.closest('.sel')).hidden = ronde;
+      const area = ronde ? Math.PI * L * L / 4 : L * W;
+      const tip = st.debris === 'feuilles' ? 'Beaucoup de feuilles : un grand panier (4 L ou plus) se vide moins souvent. Les modèles qui l\'annoncent passent devant.'
+        : st.debris === 'fins' ? 'Sable, pollen, poussière : un filtre fin (petit chiffre en µm) les retient, mais se colmate plus vite. Les filtres les plus fins passent devant.'
+        : 'Peu de débris : tous les filtres conviennent, le classement suit l\'indice global.';
+      $('#b-sum').innerHTML = `<strong>Bassin d'environ ${nb(Math.round(area))}\u00a0m²</strong><span>${tip}</span>`;
+      const res = D.map(p => {
+        const s = p.specs, z = s.zones || {}, pt = s.pool_types || [], why = [], warn = [];
+        let out = '';
+        if (pt.length && !pt.includes(st.type)) out = st.type === 'hors-sol' ? 'hors sol non annoncé' : 'piscine enterrée non annoncée';
+        else if (s.pool_area_m2 && area > s.pool_area_m2) out = `bassin max ${nb(s.pool_area_m2)} m² annoncés`;
+        else if (s.pool_length_m && L > s.pool_length_m) out = `longueur max ${nb(s.pool_length_m)} m annoncée`;
+        else if (st.rev !== 'autre' && (s.surfaces || []).length && !revOk(s, st.rev)) out = `${RL[st.rev]} non cité par la marque`;
+        else if (st.zones.some(k => !z[k])) out = `nettoyage non annoncé : ${st.zones.filter(k => !z[k]).map(k => ZL[k]).join(', ')}`;
+        else if (st.fil === 'oui' && s.power !== 'batterie') out = 'filaire';
+        else if (st.fil === 'non' && s.power !== 'cable') out = 'sans fil';
+        else if (p.price > budget) out = `hors budget (${eur(p.price)})`;
+        else if (p.stock === false) out = 'en rupture ce jour';
+        if (!out) {
+          why.push(s.power === 'cable' ? `filaire, câble ${s.cable_m ? nb(s.cable_m) + ' m' : 'n.c.'}` : `sans fil, ${s.battery_min ? s.battery_min + ' min' : 'autonomie n.c.'}`);
+          why.push(['fond', ...['walls', 'waterline', 'surface'].filter(k => z[k]).map(k => ZL[k])].join(', '));
+          why.push(`filtre ${s.filter_um ? s.filter_um + ' µm' : 'n.c.'}${s.filter_l ? ', ' + nb(s.filter_l) + ' L' : ''}`);
+          if (s.auto_surface) why.push('remonte seul');
+          if (!pt.length) warn.push('types de piscine n.c.');
+          if (!s.pool_area_m2 && !s.pool_length_m) warn.push('taille de bassin n.c.');
+          if (st.rev !== 'autre' && !(s.surfaces || []).length) warn.push('revêtements n.c.');
+          if (st.type === 'hors-sol' && s.hors_sol_note) warn.push(s.hors_sol_note.toLowerCase());
+          if (st.debris === 'feuilles' && !(s.filter_l >= 4)) warn.push(s.filter_l ? `panier de ${nb(s.filter_l)} L, à vider souvent` : 'volume du panier n.c.');
+        }
+        const fit = out ? 0 : st.debris === 'feuilles' ? (s.filter_l || 0) : st.debris === 'fins' ? (s.filter_um ? -s.filter_um : -999) : 0;
+        return { p, out, why, warn, fit, nc: warn.length };
+      }).sort((a, b) => (!!a.out - !!b.out) || (a.out ? a.p.price - b.p.price : 0) || b.fit - a.fit || a.nc - b.nc || b.p.sc.global - a.p.sc.global);
+      const ok = res.filter(r => !r.out);
+      $('#b-n').textContent = ok.length ? `${ok.length} modèle${ok.length > 1 ? 's' : ''} éligible${ok.length > 1 ? 's' : ''} sur ${D.length}` : `Aucun modèle éligible sur ${D.length}`;
+      po.innerHTML = (ok.length ? '' : '<li class="none">Aucun modèle de nos fiches ne coche toutes les cases. Augmentez le budget, ou retirez une zone à nettoyer.</li>') + res.slice(0, Math.max(5, ok.length)).map((r, i) => `<li class="${r.out ? 'out' : ''}${!r.out && i === 0 ? ' first' : ''}"><img src="${r.p.img}" alt="" width="64" height="64"><div><a href="${r.p.url}"><strong>${r.p.name}</strong></a><span>${r.out ? 'Écarté : ' + r.out : r.why.join(' · ') + (r.warn.length ? '<br>À vérifier : ' + r.warn.join(', ') : '')}</span></div><div class="sr-r"><span class="m">${eur(r.p.price)}</span><span>indice ${f10(r.p.sc.global)}/10</span></div></li>`).join('');
+    }
+    run();
+  }
 })();
