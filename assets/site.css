@@ -610,3 +610,4 @@ select:hover,.hc input:hover{border-color:var(--ink2)}.sel-q fieldset{min-width:
 .lrow.l3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .pp-sec#avis{border-top:0;margin-top:0}
 @media (max-width:720px){.lrow.l3{grid-template-columns:minmax(0,1fr)}}
+.pp-s{font-size:var(--meta);color:var(--ink2);margin:-4px 0 14px}
