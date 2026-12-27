@@ -611,3 +611,5 @@ select:hover,.hc input:hover{border-color:var(--ink2)}.sel-q fieldset{min-width:
 .pp-sec#avis{border-top:0;margin-top:0}
 @media (max-width:720px){.lrow.l3{grid-template-columns:minmax(0,1fr)}}
 .pp-s{font-size:var(--meta);color:var(--ink2);margin:-4px 0 14px}
+.np{font-size:15px;font-weight:600;letter-spacing:0;white-space:nowrap}td .np{font-size:inherit;font-weight:500}
+.fr-b .price:has(.np),.rk-m .price:has(.np),.buy .price:has(.np){display:none}
