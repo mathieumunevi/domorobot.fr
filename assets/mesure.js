@@ -122,7 +122,7 @@
       const io = new IntersectionObserver(es => es.forEach(e => {
         clearTimeout(min.get(e.target));
         if (e.isIntersecting) min.set(e.target, setTimeout(() => {
-          const a = e.target, m = envoiPrevu(a) ? marchand(a) : { l: a.id === 'project-form' ? 'Formulaire de contact' : libelle(a), z: zone(a) };
+          const a = e.target, m = envoiPrevu(a) ? marchand(a) : { l: a.matches('.form-submit') ? 'Formulaire de contact' : libelle(a), z: zone(a) };
           if (!m) return;
           const cle = [m.l, m.g, m.z].join('|'); io.unobserve(a);
           if (vus.size < 60 && !vus.has(cle)) { vus.add(cle); note(envoiPrevu(a) ? 'vu_marchand' : 'vu_cta', m); }
