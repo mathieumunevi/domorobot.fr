@@ -613,3 +613,5 @@ select:hover,.hc input:hover{border-color:var(--ink2)}.sel-q fieldset{min-width:
 .pp-s{font-size:var(--meta);color:var(--ink2);margin:-4px 0 14px}
 .np{font-size:15px;font-weight:600;letter-spacing:0;white-space:nowrap}td .np{font-size:inherit;font-weight:500}
 .fr-b .price:has(.np),.rk-m .price:has(.np),.buy .price:has(.np){display:none}
+/* bouton d'opposition à la mesure (mentions légales) : <button>, pas <a> */
+button.btn[data-mesure]{font-family:inherit;border:1px solid currentColor;cursor:pointer}
