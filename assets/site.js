@@ -107,7 +107,7 @@
     const q = new URLSearchParams(location.search).get('m');
     const requested = [...new Set((q || '').split(',').filter(s => Object.hasOwn(by, s)))];
     if (requested.length) sel.forEach((s, i) => { s.value = requested[i] || ''; });
-    const AXV = ct.dataset.cat === 'vitre' ? DR.AXES_V : ct.dataset.cat === 'tondeuse' ? DR.AXES_T : DR.AXES;
+    const AXV = ct.dataset.cat === 'vitre' ? DR.AXES_V : ct.dataset.cat === 'tondeuse' ? DR.AXES_T : ct.dataset.cat === 'piscine' ? DR.AXES_P : DR.AXES;
     const ROWS = D[0] && D[0].rows ? D[0].rows.map((r, i) => [r[0], p => p.rows[i][1], r[3] ? p => p.rows[i][2] : null, r[3]]) : [['Prix', p => `<strong>${px(p)}</strong>`, p => p.np ? null : p.price, -1], ['Aspiration', p => p.specs.suction_pa ? p.specs.suction_pa.toLocaleString('fr-FR').replace(/\u202f/g, ' ') + ' Pa' : 'n.c.', p => p.specs.suction_pa, 1], ['Type de lavage', p => p.specs.mop_type ? p.specs.mop_type[0].toUpperCase() + p.specs.mop_type.slice(1) : 'Pas de lavage'], ['Relevage serpillière', p => p.specs.mop_lift_mm ? f10(p.specs.mop_lift_mm) + ' mm' : 'n.c.', p => p.specs.mop_lift_mm, 1], ['Autonomie max', p => p.specs.battery_min ? p.specs.battery_min + ' min' : 'n.c.', p => p.specs.battery_min, 1], ['Seuil franchissable', p => p.specs.obstacle_mm ? f10(p.specs.obstacle_mm) + ' mm' : 'n.c.', p => p.specs.obstacle_mm, 1], ['Hauteur du robot', p => p.specs.height_cm ? f10(p.specs.height_cm) + ' cm' : 'n.c.', p => p.specs.height_cm, -1], ['Navigation', p => p.specs.navigation || 'n.c.'], ['Évitement d\'obstacles', p => p.specs.ai_obstacle_avoidance || 'n.c.'], ['Vidage automatique', p => p.specs.station_empty ? 'Oui' : 'Non'], ['Lavage serpillière à chaud', p => p.specs.station_wash_temp_c ? p.specs.station_wash_temp_c + ' °C' : 'Non', p => p.specs.station_wash_temp_c, 1], ['Séchage à air chaud', p => p.specs.station_dry ? 'Oui' : 'Non'], ['Détergent automatique', p => p.specs.station_auto_detergent ? 'Oui' : 'Non'], ['Raccord à l\'eau possible', p => p.specs.water_plumbing_option ? 'Oui' : 'Non'], ['Sac de la station', p => p.specs.dustbag_l ? f10(p.specs.dustbag_l) + ' L' : 'n.c.', p => p.specs.dustbag_l, 1], ['Brosse anti-emmêlement', p => p.specs.anti_tangle ? 'Oui' : 'Non'], ['Bruit annoncé', p => p.specs.noise_db ? p.specs.noise_db + ' dB' : 'n.c.', p => p.specs.noise_db, -1], ['Poids du robot', p => p.specs.weight_kg ? f10(p.specs.weight_kg) + ' kg' : 'n.c.']];
     const draw = () => {
       const L = sel.map(s => by[s.value]).filter(Boolean);
@@ -118,7 +118,7 @@
       $('.sw').hidden = L.length < 2;
       $('#cmptable').hidden = !L.length;
       if (!L.length) {
-        $('#cmpradar').innerHTML = '<p class="empty">Choisissez un modèle pour voir ses six indices, puis un deuxième pour les comparer.</p>';
+        $('#cmpradar').innerHTML = '<p class="empty">Choisissez un modèle pour voir ses six critères, puis un deuxième pour les comparer.</p>';
         $('#cmpside').replaceChildren(); $('#cmptable').replaceChildren();
         history.replaceState(null, '', location.pathname); return;
       }
@@ -126,7 +126,7 @@
       let series = 0;
       sel.forEach(s => s.closest('.slot').style.setProperty('--c', s.value ? cols[series++] : 'var(--edge)'));
       $('#cmpradar').innerHTML = DR.radar(L.map(p => ({ name: p.short, sc: p.sc })), { axes: AXV, colors: cols, label: L.length === 1 ? L[0].name : 'Profils superposés' }) + `<figcaption>${L.map((p, i) => `<span class="lg" style="--c:${cols[i]}">${p.short}</span>`).join('')}</figcaption>`;
-      $('#cmpside').innerHTML = L.map((p, i) => `<div class="cs" style="--c:${cols[i]}"><img src="${p.img}" alt="" width="72" height="72"><div><a href="${p.url}"><strong>${p.name}</strong></a><span>${px(p)} · indice ${f10(p.sc.global)}</span></div><a class="btn sm${p.stock || p.amz ? '' : ' ghost sold'}" href="${p.stock || !p.amz ? p.official_url : p.amz}" rel="sponsored nofollow noopener" target="_blank">${p.np ? 'Voir le prix sur Amazon' : p.stock ? 'Voir chez ' + p.brand : p.amz ? 'Voir sur Amazon' : 'Rupture chez ' + p.brand}</a></div>`).join('') + (L.length > 1 ? `<ul class="axes duo">${AXV.map(a => { const v = L.map(p => p.sc[a.k] ?? -1), m = Math.max(...v), w = v.filter(x => x === m).length === 1 ? v.indexOf(m) : -1; return `<li><span>${a.l}</span><span>${w < 0 ? 'égalité' : `<b style="color:${cols[w]}">${L[w].short}</b>`}</span></li>`; }).join('')}</ul>` : '');
+      $('#cmpside').innerHTML = L.map((p, i) => `<div class="cs" style="--c:${cols[i]}"><img src="${p.img}" alt="" width="72" height="72"><div><a href="${p.url}"><strong>${p.name}</strong></a><span>${px(p)} · équipement ${DR.level(p.sc.global).toLowerCase()}</span></div><a class="btn sm${p.stock || p.amz ? '' : ' ghost sold'}" href="${p.stock || !p.amz ? p.official_url : p.amz}" rel="sponsored nofollow noopener" target="_blank">${p.np ? 'Voir le prix sur Amazon' : p.stock ? 'Voir chez ' + p.brand : p.amz ? 'Voir sur Amazon' : 'Rupture chez ' + p.brand}</a></div>`).join('') + (L.length > 1 ? `<ul class="axes duo">${AXV.map(a => { const v = L.map(p => p.sc[a.k] ?? -1), m = Math.max(...v), w = v.filter(x => x === m).length === 1 ? v.indexOf(m) : -1; return `<li><span>${a.l}</span><span>${w < 0 ? 'égalité' : `<b style="color:${cols[w]}">${L[w].short}</b>`}</span></li>`; }).join('')}</ul>` : '');
       const head = `<thead><tr><th scope="col"><span class="sr">Caractéristique</span></th>${L.map((p, i) => `<th scope="col" style="--c:${cols[i]}"><a href="${p.url}">${p.short}</a></th>`).join('')}</tr></thead>`;
       const body = ROWS.map(([l, f, v, d]) => { let w = -1; if (v && L.length > 1) { const vs = L.map(v), ok = vs.filter(x => x != null); if (ok.length > 1 && new Set(ok).size > 1) { const t = d > 0 ? Math.max(...ok) : Math.min(...ok); if (vs.filter(x => x === t).length === 1) w = vs.indexOf(t); } } const cells = L.map(f); const same = L.length > 1 && new Set(cells).size === 1; return `<tr${same ? ' data-same' : ''}><th scope="row">${l}</th>${cells.map((c, i) => `<td${i === w ? ' class="win"' : ''}>${c}</td>`).join('')}</tr>`; }).join('');
       $('#cmptable').innerHTML = `<div class="tscroll" tabindex="0" role="region" aria-label="Tableau comparatif"><table class="specs-t multi${$('#diffonly').checked ? ' diff' : ''}">${head}<tbody>${body}</tbody></table></div>`;
@@ -229,7 +229,7 @@
       const area = ronde ? Math.PI * L * L / 4 : L * W;
       const tip = st.debris === 'feuilles' ? 'Beaucoup de feuilles : un grand panier (4 L ou plus) se vide moins souvent. Les modèles qui l\'annoncent passent devant.'
         : st.debris === 'fins' ? 'Sable, pollen, poussière : un filtre fin (petit chiffre en µm) les retient, mais se colmate plus vite. Les filtres les plus fins passent devant.'
-        : 'Peu de débris : tous les filtres conviennent, le classement suit l\'indice global.';
+        : 'Peu de débris : tous les filtres conviennent, le classement suit le niveau d\'équipement.';
       $('#b-sum').innerHTML = `<strong>Bassin d'environ ${nb(Math.round(area))}\u00a0m²</strong><span>${tip}</span>`;
       const res = D.map(p => {
         const s = p.specs, z = s.zones || {}, pt = s.pool_types || [], why = [], warn = [];
